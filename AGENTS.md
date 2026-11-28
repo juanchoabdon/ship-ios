@@ -4,7 +4,7 @@ Copy this section into your app's `AGENTS.md` (or `CLAUDE.md`) and adjust the pa
 
 ## What you may do without asking
 
-- Read state: `ship-ios status`, `history`, `max-build`, `screenshots`, `train-plan`, or the matching MCP tools.
+- Read state: `ship-ios status`, `history`, `max-build`, `screenshots`, `train-plan`, `review-brief`, or the matching MCP tools.
 - Any command with `--dry-run` (MCP: the default).
 - `scripts/release.sh --plan`.
 
@@ -18,9 +18,10 @@ Copy this section into your app's `AGENTS.md` (or `CLAUDE.md`) and adjust the pa
 
 1. Cut: `scripts/release.sh --testflight <internal or external group> --notes "<version> (<build>) · <name>\n- <what changed>"`. Read the end of the log, not a filtered slice of it.
 2. The human tests from TestFlight.
-3. On "send it to the App Store": `ship-ios submit --version X --build N --dry-run`, show it, get the yes, run it without `--dry-run`.
-4. Same turn: `ship-ios external-first`, then `ship-ios train-plan`, and ask in one line: "Open the X.Y.Z+1 train in TestFlight External from main? It carries <changes>." On yes: `scripts/release.sh --next-beta`.
-5. When Apple moves: `ship-ios registry mark RELEASES.md <build> in-review|approved|rejected|live ["note"]` and commit.
+3. Before the submit: run the release review (`skills/release-review/SKILL.md`). Show the human the listing decisions and the reviewer notes; with their yes, write the notes (`ship-ios review-notes … --apply`).
+4. On "send it to the App Store": `ship-ios submit --version X --build N --dry-run`, show it, get the yes, run it without `--dry-run`.
+5. Same turn: `ship-ios external-first`, then `ship-ios train-plan`, and ask in one line: "Open the X.Y.Z+1 train in TestFlight External from main? It carries <changes>." On yes: `scripts/release.sh --next-beta`.
+6. When Apple moves: `ship-ios registry mark RELEASES.md <build> in-review|approved|rejected|live ["note"]` and commit.
 
 ## Rules you check yourself
 

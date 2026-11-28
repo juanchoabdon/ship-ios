@@ -2,8 +2,9 @@
 
 A standalone version of the release flow we use to ship an iOS app to the App Store every few days, with a team of three and a fleet of coding agents. In November 2026 Apple approved 9 of our versions, with zero rejections. Our own scripts live inside our app's repo; this is the same logic, rewritten with nothing of ours in it, for you to use.
 
-It is three things:
+It is four things:
 
+- **A release reviewer for your agent** ([`skills/release-review`](skills/release-review/SKILL.md)). Before you submit, it reads every change since the live App Store build, decides whether the store listing has to change, flags what Apple will ask about (new permissions, entitlements, data collection, user content, payments, AI content) and writes the notes for the App Review team.
 - **`ship-ios`**, a CLI for the App Store Connect side: status, review history, TestFlight with What to Test and Beta App Review, screenshot checks, and the App Store submit.
 - **`ship-ios-mcp`**, the same commands as an MCP server, so Claude Code, Codex, Cursor or any MCP client can call them as tools.
 - **`scripts/release.sh`**, which cuts a release as a commit: bump, tag, archive, check, upload, log.
@@ -12,8 +13,9 @@ Plus the part that matters most: [`RULES.md`](RULES.md), what we learned the har
 
 No dependencies. Node 18+, Xcode, git, and an App Store Connect API key.
 
-## The idea in three lines
+## The idea in four lines
 
+0. **Read the release before Apple does.** An agent goes through the diff since the live build and tells the reviewer what changed, how to test it and why anything sensitive is there. Nothing in the binary should surprise them.
 1. **A patch gives the reviewer nothing new to read.** Fix releases copy the live version's description, What's New, promo text and screenshots exactly. Only the binary changes.
 2. **When you submit a version, open the next one in TestFlight right away.** The first build of a version waits hours for Beta App Review. Pay that wait while Apple reviews the current one.
 3. **A release is a commit, run by one command.** Nobody types a build number into Xcode. Every build has a tag and a row in `RELEASES.md`.
@@ -82,6 +84,9 @@ node bin/ship-ios.js submit --version 1.4.2 --build 88 --dry-run   # listing lik
 node bin/ship-ios.js submit --version 1.4.2 --build 88
 node bin/ship-ios.js external-first               # the App Store build into external TestFlight
 node bin/ship-ios.js train-plan                   # what the next beta train would be
+node bin/ship-ios.js review-brief --repo ~/code/myapp --path ios   # what changed since the live build, for the reviewer skill
+node bin/ship-ios.js review-notes --version 1.4.2 --notes-file notes.txt          # dry run
+node bin/ship-ios.js review-notes --version 1.4.2 --notes-file notes.txt --apply  # write them
 ```
 
 Every command that changes something at Apple takes `--dry-run`.
@@ -125,6 +130,8 @@ Tools:
 | `asc_max_build` | no | Highest build Apple has for a version |
 | `asc_screenshots` | no | Every screenshot processed, per locale and size |
 | `asc_train_plan` | no | The next beta train after a submit |
+| `asc_review_brief` | no | Changes since the live build, sensitive lines, live listing, current reviewer notes |
+| `asc_review_notes` | yes (dry run by default) | The notes the App Review team reads |
 | `asc_testflight` | yes (dry run by default) | Processing, What to Test, group, Beta App Review |
 | `asc_external_first` | yes (dry run by default) | The App Store build into external TestFlight |
 | `asc_submit_for_review` | yes (dry run by default, plus `confirm`) | App Store submit with the live listing |
@@ -133,6 +140,18 @@ The safety is in the server, not in the prompt: tools that change something run 
 
 `scripts/release.sh` is not an MCP tool on purpose: an archive takes minutes, and it commits and tags in your repo. Agents run it from the shell, after asking.
 
+## The release reviewer
+
+In Claude Code, copy the skill into your project or your user skills:
+
+```bash
+mkdir -p .claude/skills && cp -r /path/to/ship-ios/skills/release-review .claude/skills/
+```
+
+Then ask: "review the release before we submit 1.4.2". The agent runs `review-brief` (or the MCP tool), sorts every change, answers five questions about the listing (What's New, screenshots, description, privacy answers, age rating), drafts the reviewer notes, and stops for your yes. Other agents: point them at `skills/release-review/SKILL.md`; it is plain markdown.
+
+The brief never prints the demo account's password, only whether it is set.
+
 ## Files
 
 ```
@@ -140,6 +159,8 @@ bin/ship-ios.js        CLI
 bin/ship-ios-mcp.js    MCP server (stdio, no dependencies)
 src/asc.js             App Store Connect client and commands
 src/registry.js        RELEASES.md, one row per build
+src/brief.js           review brief and reviewer notes
+skills/release-review  the skill: read the release before Apple does
 scripts/release.sh     cut a release as a commit
 RULES.md               what we learned
 AGENTS.md              the contract for coding agents

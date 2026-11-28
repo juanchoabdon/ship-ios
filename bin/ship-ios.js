@@ -9,11 +9,14 @@
 //   ship-ios submit --version x.y.z --build N [--like x.y.z] [--release manual|after-approval] [--locale L --whats-new TEXT]… [--no-submit] [--dry-run]
 //   ship-ios external-first [--dry-run]
 //   ship-ios train-plan
+//   ship-ios review-brief [--repo DIR] [--path SUBDIR] [--since REF] [--to REF]
+//   ship-ios review-notes --version x.y.z (--notes TEXT | --notes-file F) [--apply]
 //   ship-ios registry add|mark …   (RELEASES.md, see src/registry.js)
 
 import { readFileSync } from "node:fs";
 import * as asc from "../src/asc.js";
 import * as registry from "../src/registry.js";
+import * as brief from "../src/brief.js";
 
 function parse(argv) {
   const o = { whatsNew: {} };
@@ -33,6 +36,11 @@ function parse(argv) {
     else if (a === "--wait-minutes") o.waitMinutes = Number(next());
     else if (a === "--no-submit") { o.submit = false; o.send = false; }
     else if (a === "--dry-run") o.dryRun = true;
+    else if (a === "--apply") o.apply = true;
+    else if (a === "--repo") o.repo = next();
+    else if (a === "--path") o.path = next();
+    else if (a === "--since") o.since = next();
+    else if (a === "--to") o.to = next();
     else throw new Error(`unknown flag '${a}'`);
   }
   return o;
@@ -47,6 +55,8 @@ const COMMANDS = {
   submit: (o) => asc.submit(o),
   "external-first": (o) => asc.externalFirst(o),
   "train-plan": () => asc.trainPlan(),
+  "review-brief": (o) => brief.reviewBrief({ repo: o.repo, path: o.path, since: o.since, to: o.to }),
+  "review-notes": (o) => brief.reviewNotes({ version: o.version, notes: o.notes, dryRun: !o.apply }),
 };
 
 const [cmd, ...rest] = process.argv.slice(2);

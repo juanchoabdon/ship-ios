@@ -11,6 +11,7 @@
 //   tool's text.
 
 import * as asc from "../src/asc.js";
+import * as brief from "../src/brief.js";
 
 const PROTOCOLS = ["2025-06-18", "2025-03-26", "2024-11-05"];
 
@@ -49,6 +50,18 @@ const TOOLS = [
     description: "After a version goes to App Review: what the next beta train would be (next patch version, whether Apple has it, whether the App Store build is in external TestFlight). Read-only. Cutting the train is a release and needs a human's yes.",
     inputSchema: { type: "object", properties: {} },
     run: (_, log) => asc.trainPlan({ log }),
+  },
+  {
+    name: "asc_review_brief",
+    description: "Read-only. Everything needed to review a release before Apple does: commits and files since the live App Store build, changed permission/entitlement/privacy lines, the live listing per locale, the current notes to the reviewer, and the diff. Follow skills/release-review/SKILL.md with it.",
+    inputSchema: { type: "object", properties: { repo: str("Path to the app's git repo (default: the server's cwd)"), path: str("Folder of the iOS app inside the repo (default: .)"), since: str("Git ref of the live build (default: the newest tag of the live version)"), to: str("Git ref of the release being reviewed (default: HEAD)") } },
+    run: (a, log) => brief.reviewBrief({ repo: a.repo || process.cwd(), path: a.path || ".", since: a.since || "", to: a.to || "HEAD", log }),
+  },
+  {
+    name: "asc_review_notes",
+    description: "Writes the notes the App Review team reads for a version (App Review Information › Notes). Show the human the notes first. Dry run unless dry_run: false.",
+    inputSchema: { type: "object", properties: { version: ver, notes: str("Plain text, under 4000 characters, no credentials"), dry_run: dry }, required: ["version", "notes"] },
+    run: (a, log) => brief.reviewNotes({ version: a.version, notes: a.notes, dryRun: a.dry_run !== false, log }),
   },
   {
     name: "asc_testflight",
