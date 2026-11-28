@@ -4,6 +4,7 @@
 //   ship-ios status
 //   ship-ios history
 //   ship-ios versions
+//   ship-ios cadence [--month YYYY-MM]
 //   ship-ios max-build [--version x.y.z]
 //   ship-ios testflight --version x.y.z --build N [--group NAME] [--notes TEXT | --notes-file F] [--locale en-US] [--no-submit] [--wait-minutes 30] [--dry-run]
 //   ship-ios screenshots --version x.y.z
@@ -41,6 +42,7 @@ function parse(argv) {
     else if (a === "--apply") o.apply = true;
     else if (a === "--every-minutes") o.everyMinutes = Number(next());
     else if (a === "--once") o.once = true;
+    else if (a === "--month") o.month = next();
     else if (a === "--repo") o.repo = next();
     else if (a === "--path") o.path = next();
     else if (a === "--since") o.since = next();
@@ -54,6 +56,7 @@ const COMMANDS = {
   status: () => asc.status(),
   history: () => asc.history(),
   versions: () => asc.versions(),
+  cadence: (o) => asc.cadence(o.month ? { month: o.month } : {}),
   "max-build": async (o) => console.log(String(await asc.maxBuild({ version: o.version || "" }))),
   testflight: (o) => asc.testflight(o),
   screenshots: (o) => asc.screenshots(o),

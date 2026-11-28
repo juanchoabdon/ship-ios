@@ -116,6 +116,32 @@ export async function versions({ c = client(), log = console.log } = {}) {
   for (const x of v.data) log(`  ${x.attributes.versionString.padEnd(8)}  ${x.attributes.createdDate.slice(0, 10)}  ${x.attributes.appStoreState}`);
 }
 
+// cadence: how often Apple approved a version in a month (YYYY-MM, default
+// this month), dated by when each version was created in App Store Connect.
+export async function cadence({ month = new Date().toISOString().slice(0, 7), c = client(), log = console.log } = {}) {
+  need(/^\d{4}-\d{2}$/.test(month), "cadence: month is YYYY-MM");
+  const v = (await c.api("GET", `/v1/apps/${c.appId}/appStoreVersions?limit=200&filter[platform]=IOS&fields[appStoreVersions]=versionString,appStoreState,createdDate`)).data
+    .map((x) => ({ v: x.attributes.versionString, s: x.attributes.appStoreState, d: x.attributes.createdDate.slice(0, 10) }))
+    .filter((x) => x.d.startsWith(month))
+    .sort((a, b) => a.d.localeCompare(b.d));
+  const APPROVED = ["READY_FOR_SALE", "REPLACED_WITH_NEW_VERSION", "PENDING_DEVELOPER_RELEASE", "PENDING_APPLE_RELEASE", "PROCESSING_FOR_APP_STORE", "READY_FOR_DISTRIBUTION"];
+  const REJECTED = ["REJECTED", "METADATA_REJECTED", "INVALID_BINARY"];
+  const fmt = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "2-digit", timeZone: "UTC" }).toLowerCase();
+  let prev = null;
+  const approved = [];
+  for (const x of v) {
+    const ok = APPROVED.includes(x.s);
+    const gap = ok && prev ? `+${Math.round((Date.parse(x.d) - Date.parse(prev)) / 86_400_000)}d` : "";
+    const mark = ok ? "✓" : REJECTED.includes(x.s) ? "✗" : "…";
+    log(`  ${mark} ${x.v.padEnd(7)} ${fmt(x.d)}  ${ok ? gap : x.s.toLowerCase().replace(/_/g, " ")}`);
+    if (ok) { approved.push(x.d); prev = x.d; }
+  }
+  const rejected = v.filter((x) => REJECTED.includes(x.s)).length;
+  const span = approved.length > 1 ? (Date.parse(approved.at(-1)) - Date.parse(approved[0])) / 86_400_000 / (approved.length - 1) : 0;
+  log("");
+  log(`  ${approved.length} approved · ${rejected} rejected${span ? ` · one every ${span.toFixed(1)} days` : ""}`);
+}
+
 // Review history: when each version was sent to App Review and how it ended.
 export async function history({ c = client(), log = console.log } = {}) {
   const rs = await c.api("GET", `/v1/reviewSubmissions?filter[app]=${c.appId}&filter[platform]=IOS&limit=100&include=appStoreVersionForReview` +
