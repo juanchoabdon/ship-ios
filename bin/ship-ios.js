@@ -12,6 +12,7 @@
 //   ship-ios external-first [--dry-run]
 //   ship-ios train-plan
 //   ship-ios watch --version x.y.z [--every-minutes 10] [--once]
+//   ship-ios preflight --version x.y.z [--repo DIR] [--path SUBDIR] [--since REF] [--to REF]
 //   ship-ios review-brief [--repo DIR] [--path SUBDIR] [--since REF] [--to REF]
 //   ship-ios review-notes --version x.y.z (--notes TEXT | --notes-file F) [--apply]
 //   ship-ios registry add|mark …   (RELEASES.md, see src/registry.js)
@@ -64,6 +65,7 @@ const COMMANDS = {
   "external-first": (o) => asc.externalFirst(o),
   "train-plan": () => asc.trainPlan(),
   watch: (o) => asc.watch(o),
+  preflight: (o) => brief.preflight({ version: o.version, repo: o.repo, path: o.path, since: o.since, to: o.to }),
   "review-brief": (o) => brief.reviewBrief({ repo: o.repo, path: o.path, since: o.since, to: o.to }),
   "review-notes": (o) => brief.reviewNotes({ version: o.version, notes: o.notes, dryRun: !o.apply }),
 };

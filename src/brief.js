@@ -118,3 +118,103 @@ export async function reviewNotes({ version, notes, dryRun = true, c = client(),
   else await c.api("POST", "/v1/appStoreReviewDetails", { data: { type: "appStoreReviewDetails", attributes: { notes }, relationships: { appStoreVersion: { data: { type: "appStoreVersions", id: v.id } } } } });
   log(`review notes of ${version} ${detail ? "updated" : "created"}`);
 }
+
+// ---------------------------------------------------------------------------
+// preflight: the same checks the reviewer skill starts from, as a verdict.
+// Read-only. Risk is LOW when nothing Apple looks at changed, MEDIUM when a
+// permission, entitlement, privacy line or the listing changed (explain it in
+// the reviewer notes), HIGH when something is missing (screenshots, demo
+// account, notes on a version that changed sensitive things).
+// ---------------------------------------------------------------------------
+
+const STORE_TEXT = ["description", "keywords", "whatsNew", "promotionalText", "marketingUrl", "supportUrl"];
+const STATE_WORDS = { PREPARE_FOR_SUBMISSION: "not submitted yet", WAITING_FOR_REVIEW: "waiting for review", IN_REVIEW: "in review", PENDING_DEVELOPER_RELEASE: "approved", READY_FOR_SALE: "live" };
+
+export async function preflight({ version, repo = process.cwd(), path = ".", since = "", to = "HEAD", tagPrefix = process.env.TAG_PREFIX || "ios/v", c = client(), log = console.log }) {
+  if (!/^\d+\.\d+\.\d+$/.test(version || "")) throw new Error("preflight: version x.y.z is required");
+  const vs = (await c.api("GET", `/v1/apps/${c.appId}/appStoreVersions?limit=20&filter[platform]=IOS&include=build&fields[appStoreVersions]=versionString,appStoreState,build&fields[builds]=version`)).data;
+  const cur = vs.find((v) => v.attributes.versionString === version);
+  if (!cur) throw new Error(`no App Store version ${version}`);
+  const live = vs.find((v) => v.attributes.appStoreState === "READY_FOR_SALE" && v.id !== cur.id);
+  if (!live) throw new Error("no live version to compare with");
+  const lv = live.attributes.versionString;
+  let build = "";
+  try { build = (await c.api("GET", `/v1/appStoreVersions/${cur.id}/build?fields[builds]=version`)).data?.attributes?.version || ""; } catch {}
+
+  // When it was sent.
+  let sent = "";
+  try {
+    const rs = (await c.api("GET", `/v1/reviewSubmissions?filter[app]=${c.appId}&filter[platform]=IOS&limit=20&include=appStoreVersionForReview&fields[reviewSubmissions]=submittedDate,appStoreVersionForReview`)).data
+      .filter((r) => r.relationships?.appStoreVersionForReview?.data?.id === cur.id && r.attributes.submittedDate)
+      .sort((a, b) => b.attributes.submittedDate.localeCompare(a.attributes.submittedDate))[0];
+    if (rs) {
+      const h = Math.round((Date.now() - Date.parse(rs.attributes.submittedDate)) / 3_600_000);
+      sent = ` · submitted ${h < 48 ? `${h}h` : `${Math.round(h / 24)}d`} ago`;
+    }
+  } catch {}
+
+  const checks = [];
+  const ok = (text) => checks.push({ level: 0, text });
+  const warn = (text) => checks.push({ level: 1, text });
+  const bad = (text) => checks.push({ level: 2, text });
+
+  // Code.
+  const from = since || lastTag(repo, tagPrefix, lv);
+  if (!from) warn(`no tag for ${lv} in the repo; code not compared (pass --since)`);
+  else {
+    const range = `${from}..${to}`;
+    const commits = git(repo, ["rev-list", "--count", "--no-merges", range, "--", path]) || "0";
+    const files = git(repo, ["diff", "--name-only", range, "--", path]).split("\n").filter(Boolean);
+    ok(`${commits} commits, ${files.length} files since ${lv} (live)`);
+    const sensitive = files.filter((f) => SENSITIVE.test(f));
+    const lines = sensitive.length ? git(repo, ["diff", "-U0", range, "--", ...sensitive]).split("\n").filter((l) => /^[+-][^+-]/.test(l) && PERMISSION_KEY.test(l)) : [];
+    if (lines.length) warn(`${lines.length} permission/entitlement/privacy lines changed: explain them in the reviewer notes`);
+    else ok("no new permissions, entitlements or privacy changes");
+  }
+
+  // Listing.
+  const locs = async (id) => (await c.api("GET", `/v1/appStoreVersions/${id}/appStoreVersionLocalizations?limit=50`)).data;
+  const [curL, liveL] = await Promise.all([locs(cur.id), locs(live.id)]);
+  const diffs = [];
+  for (const l of curL) {
+    const p = liveL.find((x) => x.attributes.locale === l.attributes.locale);
+    if (!p) { diffs.push(`${l.attributes.locale} is new`); continue; }
+    for (const f of STORE_TEXT) if ((l.attributes[f] || "") !== (p.attributes[f] || "")) diffs.push(`${l.attributes.locale} ${f}`);
+  }
+  if (!diffs.length) ok(`store listing identical to ${lv}`);
+  else warn(`listing changed vs ${lv}: ${diffs.join(", ")}`);
+
+  // Screenshots.
+  let total = 0, done = 0, empty = 0;
+  for (const l of curL) {
+    const sets = (await c.api("GET", `/v1/appStoreVersionLocalizations/${l.id}/appScreenshotSets?limit=50`)).data;
+    if (!sets.length) empty++;
+    for (const s of sets) {
+      const shots = (await c.api("GET", `/v1/appScreenshotSets/${s.id}/appScreenshots?limit=50&fields[appScreenshots]=assetDeliveryState`)).data;
+      total += shots.length;
+      done += shots.filter((x) => x.attributes.assetDeliveryState?.state === "COMPLETE").length;
+    }
+  }
+  if (empty || !total) bad(`screenshots missing in ${empty || curL.length} locale(s)`);
+  else if (done < total) bad(`${total - done} of ${total} screenshots not processed`);
+  else ok(`${total}/${total} screenshots processed`);
+
+  // Review information.
+  let d = null;
+  try { d = (await c.api("GET", `/v1/appStoreVersions/${cur.id}/appStoreReviewDetail`)).data?.attributes; } catch {}
+  const demo = !d?.demoAccountRequired || (d.demoAccountName && d.demoAccountPassword);
+  const notes = Boolean(d?.notes?.trim());
+  if (!demo) bad("demo account required but missing");
+  if (!notes && checks.some((x) => x.level === 1)) bad("something sensitive changed and there are no reviewer notes");
+  if (demo && notes) ok("demo account set, reviewer notes written");
+  else if (demo) warn("no reviewer notes");
+
+  const worst = Math.max(...checks.map((x) => x.level));
+  const risk = ["LOW", "MEDIUM", "HIGH"][worst];
+  log(`  ${version}${build ? ` (${build})` : ""}   ${STATE_WORDS[cur.attributes.appStoreState] || cur.attributes.appStoreState.toLowerCase()}${sent}`);
+  log("");
+  for (const x of checks) log(`  ${["✓", "!", "✗"][x.level]} ${x.text}`);
+  log("");
+  log(`  approval risk: ${risk}`);
+  return { risk, checks };
+}

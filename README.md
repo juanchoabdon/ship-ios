@@ -87,6 +87,7 @@ node bin/ship-ios.js submit --version 1.4.2 --build 88
 node bin/ship-ios.js external-first               # the App Store build into external TestFlight
 node bin/ship-ios.js train-plan                   # what the next beta train would be
 node bin/ship-ios.js watch --version 1.4.2        # follow App Review until Apple decides
+node bin/ship-ios.js preflight --version 1.4.2 --repo ~/code/myapp --path ios   # approval risk, with the reasons
 node bin/ship-ios.js review-brief --repo ~/code/myapp --path ios   # what changed since the live build, for the reviewer skill
 node bin/ship-ios.js review-notes --version 1.4.2 --notes-file notes.txt          # dry run
 node bin/ship-ios.js review-notes --version 1.4.2 --notes-file notes.txt --apply  # write them
@@ -134,6 +135,7 @@ Tools:
 | `asc_screenshots` | no | Every screenshot processed, per locale and size |
 | `asc_train_plan` | no | The next beta train after a submit |
 | `asc_review_state` | no | Where a version is in App Review and what to do next |
+| `asc_preflight` | no | Approval risk (LOW, MEDIUM, HIGH) with the reasons |
 | `asc_review_brief` | no | Changes since the live build, sensitive lines, live listing, current reviewer notes |
 | `asc_review_notes` | yes (dry run by default) | The notes the App Review team reads |
 | `asc_testflight` | yes (dry run by default) | Processing, What to Test, group, Beta App Review |

@@ -52,6 +52,12 @@ const TOOLS = [
     run: (_, log) => asc.trainPlan({ log }),
   },
   {
+    name: "asc_preflight",
+    description: "Read-only verdict on a version before or during App Review: changes since the live build, permission/entitlement/privacy lines, listing vs live, screenshots processed, demo account and reviewer notes, and an approval risk (LOW, MEDIUM, HIGH) with the reasons.",
+    inputSchema: { type: "object", properties: { version: ver, repo: str("Path to the app's git repo"), path: str("Folder of the iOS app inside the repo"), since: str("Git ref of the live build"), to: str("Git ref of this release (default HEAD)") }, required: ["version"] },
+    run: (a, log) => brief.preflight({ version: a.version, repo: a.repo || process.cwd(), path: a.path || ".", since: a.since || "", to: a.to || "HEAD", log }),
+  },
+  {
     name: "asc_review_brief",
     description: "Read-only. Everything needed to review a release before Apple does: commits and files since the live App Store build, changed permission/entitlement/privacy lines, the live listing per locale, the current notes to the reviewer, and the diff. Follow skills/release-review/SKILL.md with it.",
     inputSchema: { type: "object", properties: { repo: str("Path to the app's git repo (default: the server's cwd)"), path: str("Folder of the iOS app inside the repo (default: .)"), since: str("Git ref of the live build (default: the newest tag of the live version)"), to: str("Git ref of the release being reviewed (default: HEAD)") } },
