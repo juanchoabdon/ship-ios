@@ -3,6 +3,7 @@
 //
 //   ship-ios status
 //   ship-ios history
+//   ship-ios versions
 //   ship-ios max-build [--version x.y.z]
 //   ship-ios testflight --version x.y.z --build N [--group NAME] [--notes TEXT | --notes-file F] [--locale en-US] [--no-submit] [--wait-minutes 30] [--dry-run]
 //   ship-ios screenshots --version x.y.z
@@ -52,6 +53,7 @@ function parse(argv) {
 const COMMANDS = {
   status: () => asc.status(),
   history: () => asc.history(),
+  versions: () => asc.versions(),
   "max-build": async (o) => console.log(String(await asc.maxBuild({ version: o.version || "" }))),
   testflight: (o) => asc.testflight(o),
   screenshots: (o) => asc.screenshots(o),

@@ -77,6 +77,7 @@ The key is read only to sign a 15-minute token. It is never printed.
 ```bash
 node bin/ship-ios.js status                       # versions + latest builds
 node bin/ship-ios.js history                      # every App Review submission, oldest first
+node bin/ship-ios.js versions                     # every App Store version and its state
 node bin/ship-ios.js testflight --version 1.4.2 --build 88 --group External \
   --notes $'1.4.2 (88) · faster chat\n- the chat opens in one frame\n- photos load before you scroll'
 node bin/ship-ios.js screenshots --version 1.4.2  # every screenshot COMPLETE?

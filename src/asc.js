@@ -110,6 +110,12 @@ export async function status({ c = client(), log = console.log } = {}) {
   }
 }
 
+// Every App Store version, newest first, with the day it was created and its state.
+export async function versions({ c = client(), log = console.log } = {}) {
+  const v = await c.api("GET", `/v1/apps/${c.appId}/appStoreVersions?limit=200&filter[platform]=IOS&fields[appStoreVersions]=versionString,appStoreState,createdDate`);
+  for (const x of v.data) log(`  ${x.attributes.versionString.padEnd(8)}  ${x.attributes.createdDate.slice(0, 10)}  ${x.attributes.appStoreState}`);
+}
+
 // Review history: when each version was sent to App Review and how it ended.
 export async function history({ c = client(), log = console.log } = {}) {
   const rs = await c.api("GET", `/v1/reviewSubmissions?filter[app]=${c.appId}&filter[platform]=IOS&limit=100&include=appStoreVersionForReview` +
