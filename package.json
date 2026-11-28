@@ -1,0 +1,10 @@
+{
+  "name": "ship-ios",
+  "version": "0.1.0",
+  "description": "Ship an iOS app to the App Store every few days: App Store Connect CLI, MCP server and release script, no dependencies.",
+  "type": "module",
+  "license": "MIT",
+  "bin": { "ship-ios": "bin/ship-ios.js", "ship-ios-mcp": "bin/ship-ios-mcp.js" },
+  "engines": { "node": ">=18" },
+  "keywords": ["ios", "app-store-connect", "testflight", "mcp", "release", "agents"]
+}

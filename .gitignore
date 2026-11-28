@@ -1,0 +1,8 @@
+# keys and config never enter git
+*.p8
+*.env
+.env*
+AuthKey_*
+
+node_modules/
+.DS_Store
