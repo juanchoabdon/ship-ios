@@ -85,3 +85,19 @@ Then stop and wait. With their yes:
 - screenshots and privacy answers: the human does them in App Store Connect, or you prepare the files.
 
 Never submit to App Review from this skill. The submit is its own step and its own yes (see AGENTS.md).
+
+## 6. After the submit: watch it
+
+```bash
+node /path/to/ship-ios/bin/ship-ios.js watch --version X     # polls every 10 min until Apple decides
+```
+
+or MCP `asc_review_state`, called again later. Run the CLI one in the background and come back when it exits.
+
+- **Approved** (`PENDING_DEVELOPER_RELEASE`): tell the human it is ready to release. They press the button.
+- **Rejected** (`REJECTED`, `METADATA_REJECTED`): Apple's API does not expose the reviewer's message. Ask the human to paste it from App Store Connect › the version › App Review. Then:
+  1. Say which guideline it cites and what in this release triggered it, using the brief.
+  2. Propose the smallest fix: a listing change, a note, or code. A metadata rejection never needs a new build.
+  3. Draft the reply to the reviewer: polite, specific, what changed and where to find it. If you think the reviewer misread the app, say so with steps to reproduce, never with attitude.
+  4. Stop. The human approves the fix and pastes the reply.
+- **Still waiting after 48 hours:** tell the human. They can ask for an expedited review in App Store Connect if it is urgent.

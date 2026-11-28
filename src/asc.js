@@ -359,6 +359,40 @@ export async function externalFirst({ dryRun = false, c = client(), log = consol
 }
 
 // ---------------------------------------------------------------------------
+// watch: follow a version through App Review until Apple decides. Read-only.
+// Returns (and prints) the state it ended on. Apple's API does not expose the
+// Resolution Center messages, so on a rejection the human pastes the message
+// to the agent (skills/release-review, "After the submit").
+// ---------------------------------------------------------------------------
+
+const REVIEW_WAITING = ["WAITING_FOR_REVIEW", "IN_REVIEW", "PROCESSING_FOR_APP_STORE"];
+const REVIEW_NEXT = {
+  PENDING_DEVELOPER_RELEASE: "approved; release it by hand in App Store Connect when you want it live",
+  PENDING_APPLE_RELEASE: "approved; Apple releases it on the date you set",
+  READY_FOR_SALE: "approved and live",
+  REJECTED: "rejected: open App Store Connect › the version › App Review, paste the message to your agent",
+  METADATA_REJECTED: "metadata rejected: the binary is fine, the listing is not. Paste the message to your agent",
+  INVALID_BINARY: "invalid binary: re-cut the build",
+  DEVELOPER_REJECTED: "you pulled it from review",
+};
+
+export async function watch({ version, everyMinutes = 10, once = false, c = client(), log = console.log }) {
+  need(VERSION_RE.test(version || ""), "watch: version x.y.z is required");
+  let last = "";
+  for (;;) {
+    const vs = (await c.api("GET", `/v1/apps/${c.appId}/appStoreVersions?limit=5&filter[platform]=IOS&filter[versionString]=${version}&fields[appStoreVersions]=appStoreState`)).data;
+    need(vs.length, `no App Store version ${version}`);
+    const state = vs[0].attributes.appStoreState;
+    if (state !== last) { log(`${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC  ${version}  ${state}`); last = state; }
+    if (!REVIEW_WAITING.includes(state) || once) {
+      if (REVIEW_NEXT[state]) log(`next: ${REVIEW_NEXT[state]}`);
+      return state;
+    }
+    await sleep(everyMinutes * 60_000);
+  }
+}
+
+// ---------------------------------------------------------------------------
 // train-plan: read-only. After a submit, what the next beta train would be:
 // the next patch version, whether Apple already has builds of it, and whether
 // the App Store build is already in external TestFlight. Cutting it is a

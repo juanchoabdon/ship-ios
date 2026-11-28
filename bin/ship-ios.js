@@ -9,6 +9,7 @@
 //   ship-ios submit --version x.y.z --build N [--like x.y.z] [--release manual|after-approval] [--locale L --whats-new TEXT]… [--no-submit] [--dry-run]
 //   ship-ios external-first [--dry-run]
 //   ship-ios train-plan
+//   ship-ios watch --version x.y.z [--every-minutes 10] [--once]
 //   ship-ios review-brief [--repo DIR] [--path SUBDIR] [--since REF] [--to REF]
 //   ship-ios review-notes --version x.y.z (--notes TEXT | --notes-file F) [--apply]
 //   ship-ios registry add|mark …   (RELEASES.md, see src/registry.js)
@@ -37,6 +38,8 @@ function parse(argv) {
     else if (a === "--no-submit") { o.submit = false; o.send = false; }
     else if (a === "--dry-run") o.dryRun = true;
     else if (a === "--apply") o.apply = true;
+    else if (a === "--every-minutes") o.everyMinutes = Number(next());
+    else if (a === "--once") o.once = true;
     else if (a === "--repo") o.repo = next();
     else if (a === "--path") o.path = next();
     else if (a === "--since") o.since = next();
@@ -55,6 +58,7 @@ const COMMANDS = {
   submit: (o) => asc.submit(o),
   "external-first": (o) => asc.externalFirst(o),
   "train-plan": () => asc.trainPlan(),
+  watch: (o) => asc.watch(o),
   "review-brief": (o) => brief.reviewBrief({ repo: o.repo, path: o.path, since: o.since, to: o.to }),
   "review-notes": (o) => brief.reviewNotes({ version: o.version, notes: o.notes, dryRun: !o.apply }),
 };

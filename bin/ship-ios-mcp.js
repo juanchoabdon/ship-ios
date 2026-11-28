@@ -64,6 +64,12 @@ const TOOLS = [
     run: (a, log) => brief.reviewNotes({ version: a.version, notes: a.notes, dryRun: a.dry_run !== false, log }),
   },
   {
+    name: "asc_review_state",
+    description: "Read-only. Where a version is in App Review right now and what to do next (approved: the human releases it; rejected: ask the human to paste Apple's message, then draft the fix and the reply). Call it again later to keep watching; Apple's API does not expose the reviewer's messages.",
+    inputSchema: { type: "object", properties: { version: ver }, required: ["version"] },
+    run: (a, log) => asc.watch({ version: a.version, once: true, log }),
+  },
+  {
     name: "asc_testflight",
     description: "Waits for a build to finish processing, writes What to Test (first line: a name testers recognize, then what changed), adds it to a TestFlight group and, for an external group, submits it to Beta App Review.",
     inputSchema: {

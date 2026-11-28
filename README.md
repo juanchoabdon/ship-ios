@@ -4,7 +4,7 @@ A standalone version of the release flow we use to ship an iOS app to the App St
 
 It is four things:
 
-- **A release reviewer for your agent** ([`skills/release-review`](skills/release-review/SKILL.md)). Before you submit, it reads every change since the live App Store build, decides whether the store listing has to change, flags what Apple will ask about (new permissions, entitlements, data collection, user content, payments, AI content) and writes the notes for the App Review team.
+- **A release reviewer for your agent** ([`skills/release-review`](skills/release-review/SKILL.md)). Before you submit, it reads every change since the live App Store build, decides whether the store listing has to change, flags what Apple will ask about (new permissions, entitlements, data collection, user content, payments, AI content) and writes the notes for the App Review team. After the submit it watches the review; if Apple rejects, it drafts the fix and the reply.
 - **`ship-ios`**, a CLI for the App Store Connect side: status, review history, TestFlight with What to Test and Beta App Review, screenshot checks, and the App Store submit.
 - **`ship-ios-mcp`**, the same commands as an MCP server, so Claude Code, Codex, Cursor or any MCP client can call them as tools.
 - **`scripts/release.sh`**, which cuts a release as a commit: bump, tag, archive, check, upload, log.
@@ -84,6 +84,7 @@ node bin/ship-ios.js submit --version 1.4.2 --build 88 --dry-run   # listing lik
 node bin/ship-ios.js submit --version 1.4.2 --build 88
 node bin/ship-ios.js external-first               # the App Store build into external TestFlight
 node bin/ship-ios.js train-plan                   # what the next beta train would be
+node bin/ship-ios.js watch --version 1.4.2        # follow App Review until Apple decides
 node bin/ship-ios.js review-brief --repo ~/code/myapp --path ios   # what changed since the live build, for the reviewer skill
 node bin/ship-ios.js review-notes --version 1.4.2 --notes-file notes.txt          # dry run
 node bin/ship-ios.js review-notes --version 1.4.2 --notes-file notes.txt --apply  # write them
@@ -130,6 +131,7 @@ Tools:
 | `asc_max_build` | no | Highest build Apple has for a version |
 | `asc_screenshots` | no | Every screenshot processed, per locale and size |
 | `asc_train_plan` | no | The next beta train after a submit |
+| `asc_review_state` | no | Where a version is in App Review and what to do next |
 | `asc_review_brief` | no | Changes since the live build, sensitive lines, live listing, current reviewer notes |
 | `asc_review_notes` | yes (dry run by default) | The notes the App Review team reads |
 | `asc_testflight` | yes (dry run by default) | Processing, What to Test, group, Beta App Review |
